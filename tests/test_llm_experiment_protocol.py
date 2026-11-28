@@ -5,7 +5,7 @@ import json
 from hashlib import sha256
 from energy_policy_llm.llm_experiment_protocol import (
     ARMS, PolicyQuery, EvidenceSelection, prepare_prompt, PredictionRecord,
-    validate_prediction)
+    validate_prediction, verify_evidence_against_source)
 
 TEXT="A distribution cooperative shall meet a fifty percent retail sales target."
 SHA=sha256(TEXT.encode("utf-8")).hexdigest()
@@ -22,6 +22,14 @@ class LLMProtocolTests(unittest.TestCase):
             self.assertFalse(p.human_gold)
             self.assertEqual(p.source_sha256,SHA)
             self.assertEqual(p.evidence_char_count,0 if arm=="DIRECT" else len(TEXT))
+
+    def test_frozen_source_integrity_before_prompt_creation(self):
+        verify_evidence_against_source(self.q,TEXT,self.e)
+        with self.assertRaisesRegex(ValueError,"digest mismatch"):
+            verify_evidence_against_source(self.q,TEXT+"X",self.e)
+        wrong=replace(self.e[0],text="A false statute claim")
+        with self.assertRaisesRegex(ValueError,"exact frozen-source span"):
+            verify_evidence_against_source(self.q,TEXT,(wrong,))
 
     def test_direct_does_not_receive_rag_and_other_arms_require_it(self):
         with self.assertRaises(ValueError):
