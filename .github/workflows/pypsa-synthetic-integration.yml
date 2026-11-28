@@ -5,6 +5,9 @@ on:
     paths:
       - 'src/energy_policy_llm/pypsa_synthetic_experiment.py'
       - 'src/energy_policy_llm/rec_accounting.py'
+      - 'src/energy_policy_llm/error_propagation.py'
+      - 'scripts/run_error_propagation.py'
+      - 'tests/test_error_propagation.py'
       - 'scripts/run_pypsa_synthetic_experiment.py'
       - 'tests/test_pypsa_synthetic_experiment.py'
       - '.github/workflows/pypsa-synthetic-integration.yml'
@@ -27,10 +30,16 @@ jobs:
         run: python -m unittest tests.test_pypsa_synthetic_experiment -v
       - name: Execute and save synthetic experiment
         run: python scripts/run_pypsa_synthetic_experiment.py
+      - name: Verify and run guarded error-propagation matrix
+        run: |
+          python -m unittest tests.test_error_propagation -v
+          python scripts/run_error_propagation.py --with-pypsa
       - name: Upload solver outputs
         uses: actions/upload-artifact@v4
         with:
           name: pypsa-synthetic-solver-results
-          path: outputs/pypsa_synthetic/experiment_results.json
+          path: |
+            outputs/pypsa_synthetic/experiment_results.json
+            outputs/error_propagation/synthetic_error_matrix.json
           retention-days: 14
           if-no-files-found: error
