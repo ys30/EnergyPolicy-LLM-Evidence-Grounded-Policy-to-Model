@@ -76,7 +76,8 @@ def verify_evidence_against_source(query: PolicyQuery, source_text: str,
 
 def prepare_prompt(query: PolicyQuery, arm: str,
                    evidence: Sequence[EvidenceSelection] = (),
-                   *, max_evidence_chars: int = 6500) -> PreparedPrompt:
+                   *, max_evidence_chars: int = 6500,
+                   source_text: str | None = None) -> PreparedPrompt:
     if arm not in ARMS:
         raise ValueError("Unsupported experiment arm")
     if max_evidence_chars<1:
@@ -85,6 +86,10 @@ def prepare_prompt(query: PolicyQuery, arm: str,
         raise ValueError("Direct arm must not receive retrieved evidence")
     if arm!="DIRECT" and not evidence:
         raise ValueError("Retrieval arm requires evidence")
+    if evidence:
+        if source_text is None:
+            raise ValueError("Retrieved evidence requires independently verified frozen source text")
+        verify_evidence_against_source(query,source_text,evidence)
     ids=set()
     amount=0
     for piece in evidence:
