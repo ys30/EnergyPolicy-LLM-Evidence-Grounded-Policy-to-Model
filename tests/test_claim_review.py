@@ -59,6 +59,12 @@ class ClaimReviewTests(unittest.TestCase):
             HumanAdjudication("SYN-1","",SupportLabel.SUPPORTED,
                                ((0,5),),"No adjudicator",True,"A","B")
 
+    def test_adjudicator_must_be_third_independent_person(self):
+        with self.assertRaisesRegex(ValueError, "separate from A/B"):
+            HumanAdjudication("SYN-1","TEST_HUMAN_A",SupportLabel.SUPPORTED,
+                              ((0,len(TEXT)),),"Synthetic conflict fixture",
+                              True,"TEST_HUMAN_A","TEST_HUMAN_B")
+
     def test_blind_queues_have_no_model_suggestions(self):
         pilot={"gold_count":0,"source_id":"NM_COOP_2025","source_sha256":DIGEST,
                "records":[{"annotation_id":"NM-PILOT-8B","provision":"17.9.571.8(B)",
