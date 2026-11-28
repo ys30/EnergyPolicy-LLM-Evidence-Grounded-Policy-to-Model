@@ -1,0 +1,43 @@
+name: llm-four-arm-protocol-smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/energy_policy_llm/llm_experiment_protocol.py'
+      - 'tests/test_llm_experiment_protocol.py'
+      - 'scripts/prepare_llm_arm_manifest.py'
+      - '.github/workflows/llm-four-arm-protocol.yml'
+permissions:
+  contents: read
+jobs:
+  manifest-no-provider-calls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install project and run experiment-protocol tests
+        run: |
+          python -m pip install -e .
+          python -m unittest tests.test_llm_experiment_protocol -v
+      - name: Prepare four-arm prompts without a provider call
+        run: python scripts/prepare_llm_arm_manifest.py
+      - name: Validate no simulated model responses or human Gold
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("outputs/llm_experiment/four_arm_prepared_only.json").read_text())
+          assert r["real_llm_calls"]==0 and r["human_gold_count"]==0
+          assert r["experiment_results"] is None and r["model_id"] is None
+          assert {p["arm"] for p in r["prompts"]}=={"DIRECT","BM25","HYBRID_RRF","STRUCTURE_AWARE"}
+          assert all(p["status"]=="PREPARED_NOT_EXECUTED" and not p["human_gold"] for p in r["prompts"])
+          print("Four prompt templates validated; provider calls = 0; gold = 0")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llm-four-arm-prepared-prompts-only
+          path: outputs/llm_experiment/four_arm_prepared_only.json
+          retention-days: 14
+          if-no-files-found: error
