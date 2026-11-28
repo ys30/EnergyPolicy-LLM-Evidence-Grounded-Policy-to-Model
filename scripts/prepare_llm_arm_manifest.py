@@ -14,7 +14,7 @@ def main():
                      "Extract the obligated entity, percentage, accounting denominator and caveats.")
     evidence=(EvidenceSelection("SYN:8:C","SYNTHETIC_STATUTE",sha,
                                 0,len(text),text),)
-    prompts=[prepare_prompt(task,arm,() if arm=="DIRECT" else evidence)
+    prompts=[prepare_prompt(task,arm,() if arm=="DIRECT" else evidence,source_text=text)
              for arm in ARMS]
     report={
         "manifest_type":"SYNTHETIC_FOUR_ARM_PROMPTS_ONLY",
