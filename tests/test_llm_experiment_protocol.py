@@ -17,7 +17,7 @@ class LLMProtocolTests(unittest.TestCase):
 
     def test_all_four_arms_have_same_query_and_no_api_calls(self):
         for arm in ARMS:
-            p=prepare_prompt(self.q,arm,() if arm=="DIRECT" else self.e)
+            p=prepare_prompt(self.q,arm,() if arm=="DIRECT" else self.e,source_text=TEXT)
             self.assertEqual(p.status,"PREPARED_NOT_EXECUTED")
             self.assertFalse(p.human_gold)
             self.assertEqual(p.source_sha256,SHA)
@@ -33,23 +33,27 @@ class LLMProtocolTests(unittest.TestCase):
 
     def test_direct_does_not_receive_rag_and_other_arms_require_it(self):
         with self.assertRaises(ValueError):
-            prepare_prompt(self.q,"DIRECT",self.e)
+            prepare_prompt(self.q,"DIRECT",self.e,source_text=TEXT)
         with self.assertRaises(ValueError):
             prepare_prompt(self.q,"BM25")
         with self.assertRaises(ValueError):
             prepare_prompt(self.q,"FAKE",self.e)
 
+    def test_retrieval_requires_original_frozen_source(self):
+        with self.assertRaisesRegex(ValueError,"verified frozen source"):
+            prepare_prompt(self.q,"BM25",self.e)
+
     def test_no_cross_source_or_hidden_context_overrun(self):
         wrong=replace(self.e[0],source_sha256="b"*64)
         with self.assertRaises(ValueError):
-            prepare_prompt(self.q,"BM25",(wrong,))
+            prepare_prompt(self.q,"BM25",(wrong,),source_text=TEXT)
         with self.assertRaises(ValueError):
-            prepare_prompt(self.q,"HYBRID_RRF",self.e,max_evidence_chars=10)
+            prepare_prompt(self.q,"HYBRID_RRF",self.e,max_evidence_chars=10,source_text=TEXT)
         with self.assertRaises(ValueError):
-            prepare_prompt(self.q,"BM25",(self.e[0],self.e[0]))
+            prepare_prompt(self.q,"BM25",(self.e[0],self.e[0]),source_text=TEXT)
 
     def test_response_requires_actual_provider_record_and_exact_prompt_hash(self):
-        p=prepare_prompt(self.q,"BM25",self.e)
+        p=prepare_prompt(self.q,"BM25",self.e,source_text=TEXT)
         good=PredictionRecord(self.q.query_id,"BM25",p.prompt_sha256,
                               "REAL_PROVIDER_MODEL_ID","{\"status\":\"ABSTAIN\"}",
                               "test-run",True)
@@ -67,7 +71,7 @@ class LLMProtocolTests(unittest.TestCase):
             validate_prediction(p,replace(good,provider_response_json="bad JSON"))
 
     def test_draft_must_return_field_evidence(self):
-        p=prepare_prompt(self.q,"BM25",self.e)
+        p=prepare_prompt(self.q,"BM25",self.e,source_text=TEXT)
         bad=PredictionRecord("SYN-Q","BM25",p.prompt_sha256,
                              "test-provider","{\"status\":\"DRAFT\"}","test-run",True)
         with self.assertRaisesRegex(ValueError,"field-by-field"):
