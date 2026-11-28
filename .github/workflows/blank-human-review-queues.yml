@@ -1,0 +1,48 @@
+name: blank-human-claim-review-queues
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/energy_policy_llm/claim_review.py'
+      - 'scripts/build_blind_claim_review_queue.py'
+      - 'tests/test_claim_review.py'
+      - 'data/policies/nm_coop_five_clause_pilot_v1.json'
+      - '.github/workflows/blank-human-review-queues.yml'
+permissions:
+  contents: read
+jobs:
+  blind-review-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install and test reviewer workflow
+        run: |
+          python -m pip install -e .
+          python -m unittest tests.test_claim_review -v
+      - name: Generate blank independent reviewer tasks
+        run: python scripts/build_blind_claim_review_queue.py
+      - name: Confirm all gold/reviewer labels remain absent
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("outputs/blind_human_claim_review")
+          docs=[json.loads((root/f"Reviewer_{slot}_blank.json").read_text())
+                for slot in ("A","B")]
+          assert all(doc["gold_count"] == 0 and doc["reviewer_id"] is None for doc in docs)
+          assert all(len(doc["tasks"]) == 40 for doc in docs)
+          assert all(t["support_label"] is None and t["extracted_claim"] is None
+                     and t["field_value"] is None and not t["human_attested"]
+                     for doc in docs for t in doc["tasks"])
+          print("40 separate blank fields per independent reviewer; human Gold = 0")
+          PY
+      - name: Archive blank human review templates only
+        uses: actions/upload-artifact@v4
+        with:
+          name: NM-five-provision-blind-human-review-A-B-blank
+          path: outputs/blind_human_claim_review/
+          retention-days: 30
+          if-no-files-found: error
