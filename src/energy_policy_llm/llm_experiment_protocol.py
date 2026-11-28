@@ -59,6 +59,21 @@ POLICY_INSTRUCTION = (
     "supporting text; do not invent citations."
 )
 
+def verify_evidence_against_source(query: PolicyQuery, source_text: str,
+                                   evidence: Sequence[EvidenceSelection]) -> None:
+    """Cross-check actual frozen source before prompt construction.
+
+    String offsets are Python Unicode codepoint positions, end-exclusive.
+    No unchecked source claims may be promoted as verified RAG context.
+    """
+    if sha256(source_text.encode("utf-8")).hexdigest()!=query.source_sha256:
+        raise ValueError("Frozen official-source digest mismatch")
+    for piece in evidence:
+        if piece.source_id!=query.source_id or piece.source_sha256!=query.source_sha256:
+            raise ValueError("Evidence source identity mismatch")
+        if piece.end_char>len(source_text) or source_text[piece.start_char:piece.end_char]!=piece.text:
+            raise ValueError("Evidence is not an exact frozen-source span")
+
 def prepare_prompt(query: PolicyQuery, arm: str,
                    evidence: Sequence[EvidenceSelection] = (),
                    *, max_evidence_chars: int = 6500) -> PreparedPrompt:
