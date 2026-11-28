@@ -76,6 +76,8 @@ class HumanAdjudication:
             raise ValueError("Gold requires identified human adjudicator, rationale and attestation")
         if not self.reviewer_a_id or not self.reviewer_b_id or self.reviewer_a_id == self.reviewer_b_id:
             raise ValueError("Gold requires two distinct reviewer identities")
+        if self.adjudicator_id in {self.reviewer_a_id, self.reviewer_b_id}:
+            raise ValueError("Adjudicator must be separate from A/B reviewers")
         if self.final_label == SupportLabel.SUPPORTED and not self.final_spans:
             raise ValueError("SUPPORTED gold requires evidence spans")
 
