@@ -87,11 +87,24 @@ def provider_triage(prepared: dict, responses: dict) -> dict:
             "records":outcomes}
 
 def main():
-    p=Path("outputs/llm_experiment/official_four_arms_prepared.json")
-    obj=json.loads(p.read_text(encoding="utf-8"))
-    result=readiness_report(obj)
-    out=p.with_name("official_four_arm_readiness.json")
-    out.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
-    print(json.dumps(result,indent=2))
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--prepared",type=Path,
+                        default=Path("outputs/llm_experiment/official_four_arms_prepared.json"))
+    parser.add_argument("--responses",type=Path,default=None,
+                        help="Optional real-provider JSON; never fabricate unavailable predictions")
+    args=parser.parse_args()
+    obj=json.loads(args.prepared.read_text(encoding="utf-8"))
+    readiness=readiness_report(obj)
+    out=args.prepared.with_name("official_four_arm_readiness.json")
+    out.write_text(json.dumps(readiness,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(readiness,indent=2))
+    if args.responses is not None:
+        response=json.loads(args.responses.read_text(encoding="utf-8"))
+        triage=provider_triage(obj,response)
+        dest=args.responses.with_name("official_four_arm_provider_triage.json")
+        dest.write_text(json.dumps(triage,indent=2)+"\n",encoding="utf-8")
+        print(json.dumps({"provider_triage":str(dest),"response_count":
+                          triage["response_count"],"gold_count":0},indent=2))
 if __name__=="__main__":
     main()
