@@ -24,6 +24,9 @@ on:
       - 'tests/test_provider_evidence_gate.py'
       - 'src/energy_policy_llm/four_arm_audit.py'
       - 'tests/test_four_arm_audit.py'
+      - 'src/energy_policy_llm/provider_policy_adapter.py'
+      - 'tests/test_provider_policy_adapter.py'
+      - 'scripts/run_openai_four_arms.py'
       - 'src/energy_policy_llm/provider_evidence_gate.py'
       - 'src/energy_policy_llm/llm_experiment_protocol.py'
       - '.github/workflows/official-four-arm-real-llm.yml'
@@ -46,7 +49,7 @@ jobs:
           python -m pip install -e .
           python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.4,<3'
           python -m pip install 'sentence-transformers>=3.4,<6' 'huggingface_hub>=0.28,<2' 'openai>=1.80,<3'
-          python -m unittest tests.test_official_four_arm_runner tests.test_provider_evidence_gate tests.test_four_arm_audit -v
+          python -m unittest tests.test_official_four_arm_runner tests.test_provider_evidence_gate tests.test_four_arm_audit tests.test_provider_policy_adapter -v
       - name: Capture and audit official NM source
         run: |
           python scripts/capture_corpus_ci.py
