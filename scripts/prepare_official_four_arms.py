@@ -14,7 +14,7 @@ from energy_policy_llm.reference_graph import build_reference_graph
 from energy_policy_llm.evidence_bundle import assemble_evidence
 from energy_policy_llm.llm_experiment_protocol import (
     ARMS,PolicyQuery,EvidenceSelection,prepare_prompt)
-from scripts.run_official_hybrid_rag import PROBES
+from run_official_hybrid_rag import PROBES
 
 def prepare(root:Path, out:Path, model_id:str, top_k:int=2, max_chars:int=6500):
     if top_k<1 or max_chars<1:
