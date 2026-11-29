@@ -90,6 +90,10 @@ Added a [seven-case deterministic policy-error matrix](src/energy_policy_llm/err
 
 Introduced [four-arm protocol contract](src/energy_policy_llm/llm_experiment_protocol.py), [synthetic prepared-prompt manifest](scripts/prepare_llm_arm_manifest.py), [safety tests](tests/test_llm_experiment_protocol.py), [dedicated GitHub Action](.github/workflows/llm-four-arm-protocol.yml), and [research protocol](docs/LLM_FOUR_ARM_EXPERIMENT_PROTOCOL_V1.md). Arms: DIRECT, BM25, HYBRID_RRF and STRUCTURE_AWARE; retrieved passages are now checked against original frozen text **before** prompt construction. The manifest records prompt/source hashes and evidence budget, but **does not execute a provider model** or claim comparative accuracy. Real provider-response imports require provenance and remain unreviewed, non-Gold and non-compiler-eligible. Real LLM calls = 0 in this harness; human Gold = 0.
 
+## Official four-arm prompts + explicitly gated real OpenAI inference (2026-11-28)
+
+Added [official-source 4-arm generator](scripts/prepare_official_four_arms.py), [real provider Responses API runner](scripts/run_openai_four_arms.py), [GitHub workflow](.github/workflows/official-four-arm-real-llm.yml), [opt-in safety tests](tests/test_official_four_arm_runner.py) and [instructions](docs/OFFICIAL_FOUR_ARM_INFERENCE_V1.md). **Push CI does not invoke the paid LLM API**; it runs a real local embedding retriever and generates up to 20 frozen-evidence prompts. Actual paid LLM calls require manual workflow_dispatch `execute_paid_api=true` **and** a configured `OPENAI_API_KEY` repository secret. Outputs always remain `human_gold=False` and `compiler_eligible=False`. Neither real LLM inference nor AI-vs-human retrieval accuracy should be claimed unless the actual provider run and labels exist. Human Gold currently **0**.
+
 ## Research question
 Can clean-energy policy language be converted into auditable, executable energy-system scenarios without silently changing its legal meaning?
 
