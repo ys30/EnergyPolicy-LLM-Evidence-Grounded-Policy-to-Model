@@ -48,8 +48,10 @@ def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
         )
         if response.status!="completed" or not response.output_text:
             results.append({"query_id":prompt.query_id,"arm":prompt.arm,
+                            "prompt_sha256":prompt.prompt_sha256,
                             "status":"PROVIDER_INCOMPLETE_UNREVIEWED",
-                            "response_id":response.id})
+                            "response_id":response.id,
+                            "human_gold":False,"compiler_eligible":False})
             continue
         try:
             pred=PredictionRecord(prompt.query_id,prompt.arm,prompt.prompt_sha256,
