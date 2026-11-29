@@ -4,13 +4,17 @@ Cannot execute without OPENAI_API_KEY plus --execute-paid-api. No mock responses
 and provider IDs, usage, prompts and raw unreviewed JSON are recorded.
 """
 import argparse, json, os
+from dataclasses import asdict
+from hashlib import sha256
+from energy_policy_llm.legal_chunker import chunk_legal_text
+from energy_policy_llm.provider_evidence_gate import check_provider_grounding
 from pathlib import Path
 from dataclasses import fields
 from energy_policy_llm.llm_experiment_protocol import (
     PreparedPrompt, PredictionRecord, validate_prediction)
 
 def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
-        max_calls:int=20):
+        max_calls:int=20, source_root:Path=Path("outputs/official_corpus")):
     report=json.loads(input_path.read_text(encoding="utf-8"))
     if report["kind"]!="REAL_EMBEDDING_OFFICIAL_PROMPT_PREPARATION_NO_LLM_CALLS":
         raise ValueError("Incorrect source manifest")
@@ -18,6 +22,17 @@ def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
         raise ValueError("Paid API execution requires explicit --execute-paid-api")
     if not os.environ.get("OPENAI_API_KEY"):
         raise ValueError("OPENAI_API_KEY required; set in GitHub Actions secrets")
+    # Verify the captured frozen corpus against the preparation manifest.
+    source_manifest=json.loads((source_root/"capture_manifest.json").read_text(encoding="utf-8"))
+    corpus={}
+    for src in source_manifest["sources"]:
+        sid=src["source_id"]
+        data=(source_root/src["snapshot_file"]).read_bytes()
+        digest=sha256(data).hexdigest()
+        if digest!=src["normalized_text_sha256"] or digest!=report["source_sha256s"].get(sid):
+            raise ValueError("Source changed between preparation and paid inference")
+        text=data.decode("utf-8")
+        corpus[sid]=(text,chunk_legal_text(text,sid))
     from openai import OpenAI
     client=OpenAI()
     results=[]
@@ -40,7 +55,10 @@ def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
             pred=PredictionRecord(prompt.query_id,prompt.arm,prompt.prompt_sha256,
                   response.model,response.output_text,response.id,True)
             accepted=validate_prediction(prompt,pred)
+            original,chunks=corpus[prompt.source_id]
+            grounded=check_provider_grounding(prompt,accepted["parsed_response"],original,chunks)
             results.append({**accepted,
+                "grounding_gate":asdict(grounded),
                 "provider_usage":response.usage.model_dump() if response.usage is not None else None})
         except ValueError as exc:
             # Do not assume all model responses are parseable or grounded.
@@ -70,5 +88,6 @@ if __name__=="__main__":
     p.add_argument("--model",required=True)
     p.add_argument("--execute-paid-api",action="store_true")
     p.add_argument("--max-calls",type=int,default=20)
+    p.add_argument("--source-root",type=Path,default=Path("outputs/official_corpus"))
     a=p.parse_args()
-    run(a.input,a.output,a.model,a.execute_paid_api,a.max_calls)
+    run(a.input,a.output,a.model,a.execute_paid_api,a.max_calls,a.source_root)
