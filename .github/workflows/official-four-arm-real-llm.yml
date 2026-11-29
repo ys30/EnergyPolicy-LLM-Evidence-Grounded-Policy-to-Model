@@ -1,0 +1,78 @@
+name: official-four-arm-real-llm
+on:
+  workflow_dispatch:
+    inputs:
+      execute_paid_api:
+        description: 'Explicitly make paid LLM calls? Requires OPENAI_API_KEY secret'
+        type: boolean
+        required: true
+        default: false
+      model_id:
+        description: 'OpenAI Responses API model ID for a genuinely paid run'
+        type: string
+        required: true
+        default: 'gpt-6.1-terra'
+      top_k:
+        type: number
+        required: true
+        default: 2
+  push:
+    paths:
+      - 'scripts/prepare_official_four_arms.py'
+      - 'scripts/run_openai_four_arms.py'
+      - 'tests/test_official_four_arm_runner.py'
+      - '.github/workflows/official-four-arm-real-llm.yml'
+permissions:
+  contents: read
+concurrency:
+  group: official-four-arm-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  prepare-and-optional-infer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU-only semantic model and test runner
+        run: |
+          python -m pip install -e .
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.4,<3'
+          python -m pip install 'sentence-transformers>=3.4,<6' 'huggingface_hub>=0.28,<2' 'openai>=1.80,<3'
+          python -m unittest tests.test_official_four_arm_runner -v
+      - name: Capture and audit official NM source
+        run: |
+          python scripts/capture_corpus_ci.py
+          python scripts/audit_official_rag.py
+      - name: Prepare all four official query arms with genuine embedding ranks
+        run: python scripts/prepare_official_four_arms.py --top-k "${{ inputs.top_k || 2 }}"
+      - name: Verify no inferred gold or provider calls in prepared manifest
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("outputs/llm_experiment/official_four_arms_prepared.json").read_text())
+          assert r["llm_calls"]==r["human_gold_count"]==0
+          assert len(r["records"])==20
+          assert all(x["status"] in ("PREPARED_NOT_EXECUTED","ABSTAIN_CONTEXT_ASSEMBLY") for x in r["records"])
+          print("Official four-arm prompts generated, no LLM calls or human Gold")
+          PY
+      - name: Execute paid model calls only after explicit manual dispatch
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.execute_paid_api }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          test -n "$OPENAI_API_KEY" || { echo "Required OPENAI_API_KEY secret not available"; exit 1; }
+          python scripts/run_openai_four_arms.py --execute-paid-api --model "${{ inputs.model_id }}" --max-calls 20
+      - name: Upload prompts and any unreviewed predictions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-four-arm-prompts-and-optional-unreviewed-predictions
+          path: |
+            outputs/llm_experiment/official_four_arms_prepared.json
+            outputs/llm_experiment/official_four_arms_responses_unreviewed.json
+          retention-days: 14
+          if-no-files-found: warn
