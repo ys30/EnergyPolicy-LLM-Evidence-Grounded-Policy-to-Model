@@ -8,6 +8,7 @@ from dataclasses import asdict
 from hashlib import sha256
 from energy_policy_llm.legal_chunker import chunk_legal_text
 from energy_policy_llm.provider_evidence_gate import check_provider_grounding
+from energy_policy_llm.provider_policy_adapter import provider_draft_to_unverified_ir
 from pathlib import Path
 from dataclasses import fields
 from energy_policy_llm.llm_experiment_protocol import (
@@ -59,8 +60,15 @@ def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
             accepted=validate_prediction(prompt,pred)
             original,chunks=corpus[prompt.source_id]
             grounded=check_provider_grounding(prompt,accepted["parsed_response"],original,chunks)
+            adapter=provider_draft_to_unverified_ir(
+                prompt,accepted["parsed_response"],original,chunks,
+                source_ambiguities=tuple(item.get("source_ambiguities",())),
+                unresolved_references=tuple(item.get("unresolved_references",())))
+            if adapter.human_gold or adapter.compiler_eligible:
+                raise AssertionError("Unreviewed provider drafts cannot be executable Gold")
             results.append({**accepted,
                 "grounding_gate":asdict(grounded),
+                "policy_ir_bridge":asdict(adapter),
                 "provider_usage":response.usage.model_dump() if response.usage is not None else None})
         except ValueError as exc:
             # Do not assume all model responses are parseable or grounded.
