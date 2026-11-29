@@ -63,9 +63,11 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.execute_paid_api }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          REQUESTED_MODEL: ${{ inputs.model_id }}
         run: |
           test -n "$OPENAI_API_KEY" || { echo "Required OPENAI_API_KEY secret not available"; exit 1; }
-          python scripts/run_openai_four_arms.py --execute-paid-api --model "${{ inputs.model_id }}" --max-calls 20
+          test -n "$REQUESTED_MODEL" || { echo "Explicit model ID required"; exit 1; }
+          python scripts/run_openai_four_arms.py --execute-paid-api --model "$REQUESTED_MODEL" --max-calls 20
       - name: Upload prompts and any unreviewed predictions
         if: always()
         uses: actions/upload-artifact@v4
