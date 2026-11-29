@@ -85,6 +85,7 @@ jobs:
           path: |
             outputs/llm_experiment/official_four_arms_prepared.json
             outputs/llm_experiment/official_four_arm_readiness.json
+            outputs/llm_experiment/official_four_arm_provider_triage.json
             outputs/llm_experiment/official_four_arms_responses_unreviewed.json
           retention-days: 14
           if-no-files-found: warn
