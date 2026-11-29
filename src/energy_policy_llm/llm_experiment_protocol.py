@@ -55,8 +55,11 @@ POLICY_INSTRUCTION = (
     "Preserve applicability, numerator/denominator, REC rules, dates, exceptions, "
     "all conditions and ambiguous cross-references. Do not repair source citations. "
     "If evidence is insufficient, output ABSTAIN. Do not claim human adjudication. "
-    "For each proposed field return the exact source chunk ID and exact quoted "
-    "supporting text; do not invent citations."
+    "For each proposed field return a list of citations with chunk_id, "
+    "start_char, end_char, exact_text. Offsets are absolute Unicode character "
+    "offsets in the original frozen legal source; end_char is exclusive. "
+    "Do not invent citations or confuse prompt-local positions with source offsets. "
+    "If citations are unavailable, return status ABSTAIN."
 )
 
 def verify_evidence_against_source(query: PolicyQuery, source_text: str,
@@ -111,7 +114,10 @@ def prepare_prompt(query: PolicyQuery, arm: str,
             ("Retrieved primary-source passages:\n"+passages if evidence else
              "No retrieved primary-source passages are provided. If unable to verify "
              "the requested legal claim, respond ABSTAIN.")+
-            "\n\nRespond as JSON: status, fields, per_field_evidence, unresolved_dependencies.")
+            "\n\nRespond as a single JSON object only. Keys: status ('ABSTAIN' or 'DRAFT'), "
+            "fields (object), per_field_evidence (object mapping every field to "
+            "a list of {chunk_id,start_char,end_char,exact_text}), "
+            "unresolved_dependencies (list). No Markdown fences.")
     return PreparedPrompt(query.query_id,arm,query.source_id,query.source_sha256,
                           sha256(prompt.encode("utf-8")).hexdigest(),prompt,
                           tuple(v.chunk_id for v in evidence),amount)
