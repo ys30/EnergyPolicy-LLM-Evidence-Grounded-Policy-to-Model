@@ -46,3 +46,20 @@ def paired_cohort_report(manifest: dict) -> dict:
             "count each preparation abstention. Neither is a legal accuracy score."
         ),
     }
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+    p = argparse.ArgumentParser()
+    p.add_argument("--prepared", type=Path,
+                   default=Path("outputs/llm_experiment/official_four_arms_prepared.json"))
+    args = p.parse_args()
+    result = paired_cohort_report(json.loads(args.prepared.read_text(encoding="utf-8")))
+    target = args.prepared.with_name("official_four_arm_paired_cohort.json")
+    target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
