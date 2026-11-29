@@ -41,12 +41,12 @@ def provider_draft_to_unverified_ir(
         cites=references.get(name)
         if not isinstance(cites,list) or len(cites)!=1:
             return ProviderToIRResult("ABSTAIN",("MULTI_OR_MISSING_FIELD_SPANS:"+str(name),))
-    required={"annotation_id","provision","legal_type","metric","entity_id",
+    required={"provision","legal_type","metric","entity_id",
               "year","target_fraction"}
     if not required.issubset(fields):
         return ProviderToIRResult("ABSTAIN",("MISSING_STRUCTURED_FIELDS:"+",".join(sorted(required-set(fields))),))
-    if fields["annotation_id"]!=prompt.query_id:
-        return ProviderToIRResult("ABSTAIN",("ANNOTATION_ID_MISMATCH",))
+    if "annotation_id" in fields:
+        return ProviderToIRResult("ABSTAIN",("ANNOTATION_ID_IS_PROVENANCE_NOT_LEGAL_FIELD",))
     by_id={c.chunk_id:c for c in chunks if c.chunk_id in prompt.evidence_ids
            and c.source_sha256==prompt.source_sha256 and c.source_id==prompt.source_id}
     bundle=EvidenceBundle(query=prompt.query_id,source_id=prompt.source_id,
@@ -62,7 +62,7 @@ def provider_draft_to_unverified_ir(
             item["start_char"],item["end_char"],item["exact_text"]))
     try:
         candidate=ProposedPolicyFields(
-            annotation_id=str(fields["annotation_id"]),
+            annotation_id=prompt.query_id,
             provision=str(fields["provision"]),
             legal_type=str(fields["legal_type"]),
             metric=str(fields["metric"]),
