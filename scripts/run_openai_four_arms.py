@@ -1,0 +1,74 @@
+"""Explicitly opt-in paid OpenAI Responses API run for frozen official RAG arms.
+
+Cannot execute without OPENAI_API_KEY plus --execute-paid-api. No mock responses,
+and provider IDs, usage, prompts and raw unreviewed JSON are recorded.
+"""
+import argparse, json, os
+from pathlib import Path
+from dataclasses import fields
+from energy_policy_llm.llm_experiment_protocol import (
+    PreparedPrompt, PredictionRecord, validate_prediction)
+
+def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
+        max_calls:int=20):
+    report=json.loads(input_path.read_text(encoding="utf-8"))
+    if report["kind"]!="REAL_EMBEDDING_OFFICIAL_PROMPT_PREPARATION_NO_LLM_CALLS":
+        raise ValueError("Incorrect source manifest")
+    if not execute_paid_api:
+        raise ValueError("Paid API execution requires explicit --execute-paid-api")
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise ValueError("OPENAI_API_KEY required; set in GitHub Actions secrets")
+    from openai import OpenAI
+    client=OpenAI()
+    results=[]
+    eligible=[r for r in report["records"] if r["status"]=="PREPARED_NOT_EXECUTED"]
+    if not eligible or len(eligible)>max_calls:
+        raise ValueError("Unsafe or empty request count; cap is enforced")
+    for item in eligible:
+        prompt=PreparedPrompt(**item["prompt"])
+        response=client.responses.create(
+            model=model_id,
+            input=[{"role":"user","content":prompt.prompt}],
+            store=False,
+        )
+        if response.status!="completed" or not response.output_text:
+            results.append({"query_id":prompt.query_id,"arm":prompt.arm,
+                            "status":"PROVIDER_INCOMPLETE_UNREVIEWED",
+                            "response_id":response.id})
+            continue
+        try:
+            pred=PredictionRecord(prompt.query_id,prompt.arm,prompt.prompt_sha256,
+                  response.model,response.output_text,response.id,True)
+            accepted=validate_prediction(prompt,pred)
+            results.append({**accepted,
+                "provider_usage":response.usage.model_dump() if response.usage is not None else None})
+        except ValueError as exc:
+            # Do not assume all model responses are parseable or grounded.
+            results.append({"query_id":prompt.query_id,"arm":prompt.arm,
+                            "prompt_sha256":prompt.prompt_sha256,
+                            "status":"INVALID_PROVIDER_OUTPUT_UNREVIEWED",
+                            "response_id":response.id,"reason":str(exc),
+                            "raw_response":response.output_text,
+                            "human_gold":False,"compiler_eligible":False})
+    output.parent.mkdir(parents=True,exist_ok=True)
+    result={"kind":"REAL_PROVIDER_OUTPUTS_UNREVIEWED_NO_GOLD",
+            "llm_calls":len(eligible),"model_id_requested":model_id,
+            "source_prompt_manifest":str(input_path),
+            "human_gold_count":0,"compiler_executions":0,
+            "prompt_arms_total":len(report["records"]),"records":results}
+    output.write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    print(json.dumps({"llm_calls":len(eligible),"validated_records":
+        sum(x["status"]=="PROVIDER_OUTPUT_UNREVIEWED" for x in results),
+        "invalid_or_incomplete":sum(x["status"]!="PROVIDER_OUTPUT_UNREVIEWED" for x in results),
+        "gold_count":0,"output":str(output)},indent=2))
+    return result
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--input",type=Path,default=Path("outputs/llm_experiment/official_four_arms_prepared.json"))
+    p.add_argument("--output",type=Path,default=Path("outputs/llm_experiment/official_four_arms_responses_unreviewed.json"))
+    p.add_argument("--model",required=True)
+    p.add_argument("--execute-paid-api",action="store_true")
+    p.add_argument("--max-calls",type=int,default=20)
+    a=p.parse_args()
+    run(a.input,a.output,a.model,a.execute_paid_api,a.max_calls)
