@@ -94,6 +94,10 @@ Introduced [four-arm protocol contract](src/energy_policy_llm/llm_experiment_pro
 
 Added [official-source 4-arm generator](scripts/prepare_official_four_arms.py), [real provider Responses API runner](scripts/run_openai_four_arms.py), [GitHub workflow](.github/workflows/official-four-arm-real-llm.yml), [opt-in safety tests](tests/test_official_four_arm_runner.py) and [instructions](docs/OFFICIAL_FOUR_ARM_INFERENCE_V1.md). **Push CI does not invoke the paid LLM API**; it runs a real local embedding retriever and generates up to 20 frozen-evidence prompts. Actual paid LLM calls require manual workflow_dispatch `execute_paid_api=true` **and** a configured `OPENAI_API_KEY` repository secret. Outputs always remain `human_gold=False` and `compiler_eligible=False`. Neither real LLM inference nor AI-vs-human retrieval accuracy should be claimed unless the actual provider run and labels exist. Human Gold currently **0**.
 
+## Real LLM output source-grounding gate + four-arm import fix (2026-11-28)
+
+Diagnosed official four-arm [CI failure 46209024404](https://github.com/ys30/EnergyPolicy-LLM-Evidence-Grounded-Policy-to-Model/actions/runs/46209024404): the runner successfully installed dependencies/captured both frozen statutes but failed importing the shared probe module as `scripts.*`; the direct script import is corrected. Added [model-output field evidence gate](src/energy_policy_llm/provider_evidence_gate.py), [tests](tests/test_provider_evidence_gate.py), [provider-runner integration](scripts/run_openai_four_arms.py) and [method note](docs/PROVIDER_EVIDENCE_GATE_V1.md). Every actual DRAFT must cite **the same arm's retrieved chunks**, exact frozen-source characters, with original-source offsets and matching digest. Successful text matching is still **not semantic legal verification**; human Gold=0 and no paid API model was invoked by push CI. The refreshed official four-arm workflow result must be checked before reporting it as successful.
+
 ## Research question
 Can clean-energy policy language be converted into auditable, executable energy-system scenarios without silently changing its legal meaning?
 
