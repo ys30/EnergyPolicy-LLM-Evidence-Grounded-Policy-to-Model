@@ -22,6 +22,8 @@ on:
       - 'scripts/run_openai_four_arms.py'
       - 'tests/test_official_four_arm_runner.py'
       - 'tests/test_provider_evidence_gate.py'
+      - 'src/energy_policy_llm/four_arm_audit.py'
+      - 'tests/test_four_arm_audit.py'
       - 'src/energy_policy_llm/provider_evidence_gate.py'
       - 'src/energy_policy_llm/llm_experiment_protocol.py'
       - '.github/workflows/official-four-arm-real-llm.yml'
@@ -44,13 +46,15 @@ jobs:
           python -m pip install -e .
           python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.4,<3'
           python -m pip install 'sentence-transformers>=3.4,<6' 'huggingface_hub>=0.28,<2' 'openai>=1.80,<3'
-          python -m unittest tests.test_official_four_arm_runner tests.test_provider_evidence_gate -v
+          python -m unittest tests.test_official_four_arm_runner tests.test_provider_evidence_gate tests.test_four_arm_audit -v
       - name: Capture and audit official NM source
         run: |
           python scripts/capture_corpus_ci.py
           python scripts/audit_official_rag.py
       - name: Prepare all four official query arms with genuine embedding ranks
         run: python scripts/prepare_official_four_arms.py --top-k "${{ inputs.top_k || 2 }}"
+      - name: Audit arm-wise input readiness and report budget abstentions
+        run: python -m energy_policy_llm.four_arm_audit
       - name: Verify no inferred gold or provider calls in prepared manifest
         run: |
           python - <<'PY'
@@ -78,6 +82,7 @@ jobs:
           name: official-four-arm-prompts-and-optional-unreviewed-predictions
           path: |
             outputs/llm_experiment/official_four_arms_prepared.json
+            outputs/llm_experiment/official_four_arm_readiness.json
             outputs/llm_experiment/official_four_arms_responses_unreviewed.json
           retention-days: 14
           if-no-files-found: warn
