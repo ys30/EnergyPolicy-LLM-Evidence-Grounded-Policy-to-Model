@@ -9,6 +9,7 @@ from hashlib import sha256
 from energy_policy_llm.legal_chunker import chunk_legal_text
 from energy_policy_llm.provider_evidence_gate import check_provider_grounding
 from energy_policy_llm.provider_policy_adapter import provider_draft_to_unverified_ir
+from energy_policy_llm.four_arm_audit import provider_triage
 from pathlib import Path
 from dataclasses import fields
 from energy_policy_llm.llm_experiment_protocol import (
@@ -85,6 +86,9 @@ def run(input_path:Path, output:Path,model_id:str,execute_paid_api:bool,
             "human_gold_count":0,"compiler_executions":0,
             "prompt_arms_total":len(report["records"]),"records":results}
     output.write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    triage=provider_triage(report,result)
+    output.with_name("official_four_arm_provider_triage.json").write_text(
+        json.dumps(triage,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     print(json.dumps({"llm_calls":len(eligible),"validated_records":
         sum(x["status"]=="PROVIDER_OUTPUT_UNREVIEWED" for x in results),
         "invalid_or_incomplete":sum(x["status"]!="PROVIDER_OUTPUT_UNREVIEWED" for x in results),
