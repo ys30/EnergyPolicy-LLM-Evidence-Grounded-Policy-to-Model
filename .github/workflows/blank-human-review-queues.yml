@@ -8,6 +8,8 @@ on:
       - 'tests/test_claim_review.py'
       - 'scripts/audit_blind_review_queues.py'
       - 'tests/test_blind_queue_integrity.py'
+      - 'scripts/build_atomic_review_scaffold.py'
+      - 'tests/test_atomic_review_scaffold.py'
       - 'data/policies/nm_coop_five_clause_pilot_v1.json'
       - '.github/workflows/blank-human-review-queues.yml'
 permissions:
@@ -23,9 +25,11 @@ jobs:
       - name: Install and test reviewer workflow
         run: |
           python -m pip install -e .
-          python -m unittest tests.test_claim_review tests.test_blind_queue_integrity -v
+          python -m unittest tests.test_claim_review tests.test_blind_queue_integrity tests.test_atomic_review_scaffold tests.test_atomic_obligations tests.test_pilot_source_audit -v
       - name: Generate blank independent reviewer tasks
         run: python scripts/build_blind_claim_review_queue.py
+      - name: Create empty atomization worksheet
+        run: python scripts/build_atomic_review_scaffold.py
       - name: Audit neutral A/B field tasks and metadata identity
         run: python scripts/audit_blind_review_queues.py
       - name: Confirm all gold/reviewer labels remain absent
@@ -37,6 +41,9 @@ jobs:
           docs=[json.loads((root/f"Reviewer_{slot}_blank.json").read_text())
                 for slot in ("A","B")]
           assert all(doc["gold_count"] == 0 and doc["reviewer_id"] is None for doc in docs)
+          atom=json.loads((root/"Atomic_Obligation_BLANK.json").read_text())
+          assert atom["gold_count"] == 0 and len(atom["tasks"]) == 5
+          assert all(t["human_identified_atomic_claims"] == [] and not t["human_attested"] for t in atom["tasks"])
           assert all(len(doc["tasks"]) == 40 for doc in docs)
           assert all(t["support_label"] is None and t["extracted_claim"] is None
                      and t["field_value"] is None and not t["human_attested"]
